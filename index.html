@@ -108,6 +108,10 @@ label.file{position:relative;display:block}label.file input{position:absolute;in
 .ship .sl,.sum .sl{max-height:220px;display:flex;flex-direction:column;gap:3px}
 .srow{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:6px;align-items:center;font-size:15px}.srow img{width:28px;height:28px;image-rendering:pixelated}
 .tot{font-size:18px}
+.tabs{display:flex;gap:6px;margin:0 0 8px}.tabs button{min-height:32px;padding:2px 14px;font-size:15px}.tabs button.on{background:linear-gradient(#b4e894,#6ab84f)}
+.row.craft{grid-template-columns:44px minmax(0,1fr) auto auto}.row.cant{opacity:.62}.ings{display:flex;flex-wrap:wrap;gap:4px;margin-top:2px}
+.ing{display:inline-flex;align-items:center;gap:2px;background:#fff8e6;border:2px solid #d8b27a;border-radius:5px;padding:0 5px 0 2px;font-size:13px}.ing img{width:22px;height:22px;image-rendering:pixelated}.ing.miss{border-color:#e0907a;color:#a8322a}
+#panel h3{margin:8px 0 4px}
 .lift{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px}
 .dlg{text-align:center;display:flex;flex-direction:column;gap:10px;align-items:center}.dlg p{font-size:18px}.dlg .btns{display:flex;gap:10px}.dlg .btns button{min-width:90px}
 .menu{display:flex;flex-direction:column;gap:10px}.menu label{display:flex;gap:10px;align-items:center;font-weight:600}.menu input[type=range]{flex:1;accent-color:#a8541e}
@@ -146,7 +150,7 @@ body.touch #room{font-size:13px;padding:4px 8px}body.touch #room b{font-size:16p
 <div id="hud" class="hidden">
   <div id="room"></div><div id="chatlog"></div>
   <div id="clock" class="panel"></div>
-  <div id="hudbtns"><button id="bBag">Bag</button><button id="bMenu">Menu</button></div>
+  <div id="hudbtns"><button id="bBag">Bag</button><button id="bCraft">Craft</button><button id="bMenu">Menu</button></div>
   <button id="bHeart" title="Send a heart (H)" aria-label="Send a heart">&#9829;</button>
   <div id="bars"></div><div id="hint"></div><div id="itemname"></div><div id="toasts"></div>
   <div id="hotbar"></div>
@@ -166,7 +170,7 @@ body.touch #room{font-size:13px;padding:4px 8px}body.touch #room b{font-size:16p
 <script>
 (function(){'use strict';
 // ===== data.js : constants, items, crops, fish, shops, dialogue =====
-const VERSION = 6;
+const VERSION = 7;
 const TW = 16, TH = 12;           // ground texture pixels per tile (width, depth)
 const PITCH_SIN = 0.75;           // camera pitch chosen so ground depth maps 16 -> 12 px exactly
 const T = {VOID:0,GRASS:1,DIRT:2,TILLED:3,WATERED:4,WATER:5,SAND:6,STONE:7,WOOD:8,FLOOR:9,CAVE:10,WALL:11,CLIFF:12,PSTONE:13,PWOOD:14,EXIT:15};
@@ -339,6 +343,33 @@ const FLOORS={oak:['Oak Floor',0xc8925a,0xb07a48,'planks'],dark:['Walnut Floor',
 for(const [id,w] of Object.entries(WALLS)) defItem('wp_'+id,{name:w[0],cat:'wall',buy:120,stack:20,col:w[1],desc:'Use it inside your house.'});
 for(const [id,f] of Object.entries(FLOORS)) defItem('fl_'+id,{name:f[0],cat:'floor',buy:120,stack:20,col:f[1],col2:f[2],desc:'Use it inside your house.'});
 
+const RECIPES = [
+  {id:'fence',out:'fence',n:2,cat:'Farm',need:{wood:2}},
+  {id:'pstone',out:'pstone',n:1,cat:'Farm',need:{stone:1}},
+  {id:'pwood',out:'pwood',n:1,cat:'Farm',need:{wood:1}},
+  {id:'chest',out:'chest',n:1,cat:'Farm',need:{wood:50}},
+  {id:'scarecrow',out:'scarecrow',n:1,cat:'Farm',need:{wood:25,fiber:10,coal:1}},
+  {id:'sprinkler',out:'sprinkler',n:1,cat:'Farm',need:{copper:5,stone:10}},
+  {id:'qsprinkler',out:'qsprinkler',n:1,cat:'Farm',need:{iron:5,gold:1,stone:10}},
+  {id:'haybale',out:'haybale',n:1,cat:'Farm',need:{fiber:20}},
+  {id:'treat_bone',out:'dog_treat',n:3,cat:'Biscuit',need:{bone:1}},
+  {id:'treat_egg',out:'dog_treat',n:2,cat:'Biscuit',need:{egg:1,fiber:2}},
+  {id:'kennel',out:'kennel',n:1,cat:'Biscuit',need:{wood:80,stone:20}},
+  {id:'dogbed',out:'dogbed',n:1,cat:'Biscuit',need:{fiber:30}},
+  {id:'lamppost',out:'lamppost',n:1,cat:'Decor',need:{wood:15,iron:2,quartz:1}},
+  {id:'bench',out:'bench',n:1,cat:'Decor',need:{wood:30}},
+  {id:'flowerpot',out:'flowerpot',n:1,cat:'Decor',need:{stone:10,fiber:5}},
+  {id:'birdbath',out:'birdbath',n:1,cat:'Decor',need:{stone:25}},
+  {id:'gnome',out:'gnome',n:1,cat:'Decor',need:{stone:15,fiber:3}},
+  {id:'jackolantern',out:'jackolantern',n:1,cat:'Decor',need:{pumpkin:1,coal:1}},
+  {id:'chair',out:'chair',n:1,cat:'Furniture',need:{wood:15}},
+  {id:'table',out:'table',n:1,cat:'Furniture',need:{wood:30}},
+  {id:'bookshelf',out:'bookshelf',n:1,cat:'Furniture',need:{wood:40}},
+  {id:'plant',out:'plant',n:1,cat:'Furniture',need:{stone:5,fiber:10}},
+  {id:'rug',out:'rug',n:1,cat:'Furniture',need:{fiber:40}},
+  {id:'lamp',out:'lamp',n:1,cat:'Furniture',need:{wood:10,iron:1,quartz:1}},
+  {id:'crystallamp',out:'crystallamp',n:1,cat:'Furniture',need:{amethyst:1,quartz:3,iron:1}},
+];
 const placeable = id => !!(DECOR[id]||FURN[id]);
 const healOf = it => it.hp||Math.max(5,Math.round((it.en||0)*0.4));
 const edible = id => { const it=ITEMS[id]; return it && it.en>0 && it.cat!=='seed'; };
@@ -369,7 +400,7 @@ const NPCS = {
 };
 const LINES = {
   mabel:['Welcome in, dear! Seeds are fresh this morning.','Parsnips grow fast. Perfect for a first crop.','Rainy days water your crops for you. Lucky!','Was that little Biscuit waddling past the shop? Such a round pup.','Flowers sell for less, but they make a farm feel like home.'],
-  oakley:['Need furniture? I build it all by hand.','Fancy a bigger house? Bring me wood and I\'ll get building.','A second storey with a view of the valley. Now that\'s living.','A Golden Biscuit Statue? I\'ve been dreaming of carving one.','Fences, paths, lamps... make the farm yours.','Chickens need a pet every day. Same as me, really.'],
+  oakley:['Need furniture? I build it all by hand.','Saving coin? Gather wood and craft fences and chests yourself. Open your backpack.','Fancy a bigger house? Bring me wood and I\'ll get building.','A second storey with a view of the valley. Now that\'s living.','A Golden Biscuit Statue? I\'ve been dreaming of carving one.','Fences, paths, lamps... make the farm yours.','Chickens need a pet every day. Same as me, really.'],
   brick:['Bring me ore and coin and I\'ll make your tools sing.','Copper first, then iron, then gold. That\'s the order of things.','The deeper the mine, the better the ore. And the angrier the slimes.','Sprinklers save your back. Trust me.'],
   tom:['The river\'s got trout in summer. Patience, kid.','Eels come out at night. Slippery devils.','They say a golden carp lives in that farm pond. Never caught it myself.','Biscuit sat with me all morning. Ate half my sandwich.','Rain makes the catfish bite. Worth getting wet for.'],
   rosie:['Isn\'t the valley lovely today?','I saw Biscuit chasing a butterfly. Didn\'t catch it. Didn\'t mind.','Have you tried the mine? I heard there are gems down there!','Every evening I take a walk round the fountain. It\'s my thing.'],
@@ -1104,6 +1135,7 @@ function act(pid,a){
     case 'cast':return;
     case 'catch':return catchFish(p,a.fish);
     case 'sel':setP(p.id,{sel:clamp(a.i|0,0,9)});return;
+    case 'craft':return craft(p,a.id,a.n);
   }
 }
 
@@ -1263,6 +1295,20 @@ function eat(p,slot){
 function catchFish(p,f){
   if(!FISH[f]||!ITEMS[f])return;give(p,f,1);
   if(!FISH[f].junk){W.G.stats.fish=(W.G.stats.fish||0)+1;if(FISH[f].rare)fx({k:'toast',msg:p.name+' caught the Golden Biscuit Carp!!',col:'#ffcc33'})}
+}
+
+// ----- crafting -----
+function roomFor(p,id,n){const max=ITEMS[id].stack;let cap=0;for(let i=0;i<p.bag;i++){const s=p.inv[i];if(!s)cap+=max;else if(s.id===id)cap+=max-s.n;if(cap>=n)return true}return false}
+function craft(p,rid,n){
+  const r=RECIPES.find(q=>q.id===rid);if(!r||!ITEMS[r.out])return;n=clamp(n|0,1,20);let made=0;
+  for(let k=0;k<n;k++){
+    if(!Object.entries(r.need).every(([id,c])=>invCount(p,id)>=c))break;
+    if(!roomFor(p,r.out,r.n)){if(!made)toast(p.id,'No room in your bag.');break}
+    for(const [id,c] of Object.entries(r.need))invTake(p,id,c);invAdd(p,r.out,r.n);made++;
+  }
+  if(!made){if(Object.entries(r.need).some(([id,c])=>invCount(p,id)<c))toast(p.id,'You\'re missing some materials.');return}
+  syncInv(p);W.G.stats.crafted=(W.G.stats.crafted||0)+made;fx({k:'snd',s:'craft',to:p.id});
+  toast(p.id,'Crafted '+(made*r.n>1?made*r.n+' ':'')+ITEMS[r.out].name+(made*r.n>1&&!/s$/.test(ITEMS[r.out].name)?'s':'')+'!','#9be37a');
 }
 
 // ----- Biscuit -----
@@ -2417,6 +2463,7 @@ const AUDIO={ctx:null,vol:{music:0.5,sfx:0.7},mode:'day',rainOn:false,
       case 'ladder':[392,330,262].forEach((f,i)=>T2(f,0.1,'triangle',0.18,null,i*0.08));break;
       case 'treasure':[523,659,784,1047,1319].forEach((f,i)=>T2(f,0.16,'square',0.1,null,i*0.09));break;
       case 'ui':T2(660,0.04,'square',0.06);break;
+      case 'craft':N(0.05,1600,0.3,'bandpass');N(0.05,1600,0.28,'bandpass',0.12);T2(523,0.08,'square',0.1,null,0.22);T2(784,0.14,'square',0.1,null,0.3);break;
       case 'uisel':T2(880,0.04,'square',0.06);break;
       case 'cast':N(0.2,2500,0.12,'bandpass');break;
       case 'chat':T2(740,0.05,'sine',0.12);T2(990,0.07,'sine',0.1,null,0.05);break;
@@ -2487,6 +2534,7 @@ const UI={panel:null,sel:null,chest:null,shop:null,toasts:[],chatlog:[],cache:{}
     const hb=$('hotbar');hb.innerHTML='';for(let i=0;i<10;i++){const d=document.createElement('div');hb.appendChild(d)}
     $('bBag').onclick=()=>{AUDIO.sfx('ui');this.panel==='inv'?this.close():this.openInv()};
     $('bMenu').onclick=()=>{AUDIO.sfx('ui');this.panel==='menu'?this.close():this.openMenu()};
+    $('bCraft').onclick=()=>{AUDIO.sfx('ui');this.panel==='craft'?this.close():this.openCraft()};
     $('bHeart').onclick=()=>sendEmote(0);
     $('bWake').onclick=()=>doAct({a:'wake'});
     $('panelwrap').addEventListener('pointerdown',e=>{if(e.target===$('panelwrap')&&this.panel!=='summary')this.close()});
@@ -2524,18 +2572,29 @@ const UI={panel:null,sel:null,chest:null,shop:null,toasts:[],chatlog:[],cache:{}
   close(){if(this.panel==='summary'&&this.onSummaryClose){const f=this.onSummaryClose;this.onSummaryClose=null;setTimeout(f,0)}
     this.panel=null;this.sel=null;this.chest=null;this.shop=null;$('panelwrap').classList.add('hidden');$('panel').innerHTML='';$('tip').style.display='none'},
   refresh(){if(!this.panel)return;const sc=($('panel').querySelector('.scroll')||{}).scrollTop||0;
-    if(this.panel==='inv')this.openInv(true);else if(this.panel==='shop')this.openShop(this.shop,true);else if(this.panel==='chest')this.openChest(this.chest,true);else if(this.panel==='ship')this.openShip(true);
+    if(this.panel==='inv')this.openInv(true);else if(this.panel==='craft')this.openCraft(true);else if(this.panel==='shop')this.openShop(this.shop,true);else if(this.panel==='chest')this.openChest(this.chest,true);else if(this.panel==='ship')this.openShip(true);
     const s=$('panel').querySelector('.scroll');if(s)s.scrollTop=sc},
   head(t,sub){return `<div class="ph"><div><h2>${esc(t)}</h2>${sub?`<p>${sub}</p>`:''}</div><button class="x" data-close aria-label="Close">✕</button></div>`},
   grid(p,c,from,to,cls){let s='<div class="grid">';for(let i=from;i<to;i++){const st=p.inv[i];const sel=this.sel&&this.sel.c===c&&this.sel.i===i;s+=slotHTML(c,i,st,(sel?'sel ':'')+(i<10?'hot ':'')+(cls?cls(st):''),p)}return s+'</div>'},
   openInv(re){
     const me=W.players[ME];const G=W.G;const b=G.biscuit||{fr:0};
     const tools=['hoe','can','axe','pick','rod','sword'].map(t=>`<span>${esc(LV_NAME[me.tools[t]|0]||'Basic ')}${esc(ITEMS[t].name)}</span>`).join('');
-    const html=this.head('Backpack','Click an item, then another slot to swap. Drag works too.')+
+    const html=this.head('Backpack','Click an item, then another slot to swap. Drag works too.')+`<div class="tabs"><button class="on">Backpack</button><button id="tabCraft">Crafting</button></div>`+
       `<div class="invwrap">${this.grid(me,'inv',0,me.bag)}<div class="invside"><div class="trash" title="Throw away">\u{1F5D1}<br><small>Bin</small></div>
        <div class="stats"><p><b>${fmtG(G.money)}</b></p><p>Biscuit: ${'♥'.repeat(Math.floor(b.fr/100))}<span class="dim">${'♥'.repeat(10-Math.floor(b.fr/100))}</span></p>
        <p>Home: ${HOUSE_NAMES[(W.zones['h'+me.slot]&&W.zones['h'+me.slot].meta.lvl)|0]}</p><p>Crops harvested: ${G.stats.harvest||0}</p><p>Items shipped: ${G.stats.shipped||0}</p><p>Fish caught: ${G.stats.fish||0}</p><p>Deepest mine floor: ${G.maxFloor||0}</p><div class="tools">${tools}</div></div></div></div>`;
-    this.open('inv',html,'wide');
+    this.open('inv',html,'wide');$('tabCraft').onclick=()=>{AUDIO.sfx('ui');this.openCraft()};
+  },
+  openCraft(re){
+    const me=W.players[ME];const have=id=>invCount(me,id);let cat='';
+    const rows=RECIPES.map(r=>{const can=Object.entries(r.need).every(([id,c])=>have(id)>=c);
+      const times=Math.min(...Object.entries(r.need).map(([id,c])=>Math.floor(have(id)/c)));
+      const head=r.cat!==cat?`<h3>${esc(r.cat)}</h3>`:'';cat=r.cat;
+      const need=Object.entries(r.need).map(([id,c])=>`<span class="ing${have(id)>=c?'':' miss'}" data-tip="${esc(id)}"><img src="${iconURL(id)}" alt="">${have(id)}/${c}</span>`).join('');
+      return head+`<div class="row craft${can?'':' cant'}" data-tip="${esc(r.out)}"><img src="${iconURL(r.out)}" alt=""><div class="rt"><b>${esc(ITEMS[r.out].name)}${r.n>1?' \u00d7'+r.n:''}</b><div class="ings">${need}</div></div><span class="pr"></span><div class="rb"><button data-craft="${r.id}" data-n="1"${can?'':' class="no"'}>Craft</button>${times>=5&&ITEMS[r.out].stack>1?`<button data-craft="${r.id}" data-n="5">\u00d75</button>`:''}</div></div>`}).join('');
+    this.open('craft',this.head('Crafting','Uses materials from your backpack. Wood from trees, stone and ore from rocks, fibre from weeds (scythe).')+`<div class="tabs"><button id="tabInv">Backpack</button><button class="on">Crafting</button></div><div class="scroll list">${rows}</div>`,'wide');
+    $('tabInv').onclick=()=>{AUDIO.sfx('ui');this.openInv()};
+    $('panel').querySelectorAll('[data-craft]').forEach(b=>b.onclick=()=>{AUDIO.sfx('uisel');doAct({a:'craft',id:b.dataset.craft,n:+b.dataset.n})});
   },
   openShop(shop,re){
     const S=SHOPS[shop];if(!S)return;this.shop=shop;const me=W.players[ME];const G=W.G;
@@ -2602,9 +2661,10 @@ const UI={panel:null,sel:null,chest:null,shop:null,toasts:[],chatlog:[],cache:{}
       <h3>Controls</h3><table>
       <tr><td>Move</td><td>WASD or arrow keys</td></tr><tr><td>Use tool / plant / place</td><td>Space or left click (hold to repeat)</td></tr>
       <tr><td>Talk, harvest, open, pet</td><td>E or right click</td></tr><tr><td>Pick hotbar item</td><td>1 to 0, or mouse wheel</td></tr>
-      <tr><td>Backpack</td><td>I or Tab</td></tr><tr><td>Rotate furniture</td><td>R</td></tr><tr><td>Chat</td><td>Enter</td></tr><tr><td>Send a heart</td><td>H</td></tr><tr><td>Menu</td><td>Esc</td></tr></table>
+      <tr><td>Backpack</td><td>I or Tab</td></tr><tr><td>Crafting</td><td>F, or the Crafting tab in the backpack</td></tr><tr><td>Rotate furniture</td><td>R</td></tr><tr><td>Chat</td><td>Enter</td></tr><tr><td>Send a heart</td><td>H</td></tr><tr><td>Menu</td><td>Esc</td></tr></table>
       <p class="dim">On a phone or tablet: joystick on the left, buttons on the right.</p>
       <h3>Farming</h3><p>Hoe the ground, plant seeds, water them every day. Crops only grow on days they were watered (rain counts). Seeds only grow in their season.</p>
+      <h3>Crafting</h3><p>Turn wood, stone, fibre and ore into fences, paths, chests, sprinklers, furniture and Dog Treats (Biscuit's old bones make great treats). Press F or open the Crafting tab in your backpack.</p>
       <h3>Money</h3><p>Put things in the shipping bin by the houses. You're paid overnight, and money is shared.</p>
       <h3>Days</h3><p>The day ends when everyone online goes to bed. Stay up past 2am and you pass out.</p>
       <h3>Biscuit</h3><p>Biscuit follows ${esc(biscuitOwnerName())} around. Pet Biscuit every day and bring Dog Treats from Mabel's. Happy Biscuit sometimes digs up presents.</p>
@@ -2862,12 +2922,13 @@ function bindInput(){
     if(MODE!=='game')return;if(UI.typing())return;const k=e.code;
     if(k==='Tab')e.preventDefault();
     if(k==='Escape'){if(UI.panel)UI.close();else UI.openMenu();return}
-    if(UI.panel){if(UI.panel==='dialog'&&['KeyE','Space','Enter'].includes(k))UI.close();else if(UI.panel==='summary'&&['Space','Enter','KeyE'].includes(k))UI.close();else if(UI.panel==='inv'&&['KeyI','Tab','KeyB'].includes(k))UI.close();else if(['shop','chest','ship','lift'].includes(UI.panel)&&k==='KeyE')UI.close();return}
+    if(UI.panel){if(UI.panel==='dialog'&&['KeyE','Space','Enter'].includes(k))UI.close();else if(UI.panel==='summary'&&['Space','Enter','KeyE'].includes(k))UI.close();else if((UI.panel==='inv'||UI.panel==='craft')&&['KeyI','Tab','KeyB','KeyF'].includes(k))UI.close();else if(['shop','chest','ship','lift'].includes(UI.panel)&&k==='KeyE')UI.close();return}
     LOCAL.keys[k]=true;
     if(k==='Enter'||k==='KeyT'){const c=$('chatin');c.classList.add('on');c.focus();UI.renderChat();e.preventDefault();return}
     if(['Space','KeyC','KeyJ'].includes(k)){e.preventDefault();if(!e.repeat){LOCAL.useHeld=true;LOCAL.mouse=null;useItem(false)}}
     if(['KeyE','KeyX','KeyK'].includes(k)&&!e.repeat){LOCAL.mouse=null;interact()}
     if(['KeyI','Tab','KeyB'].includes(k))UI.openInv();
+    if(k==='KeyF')UI.openCraft();
     if(/^Digit\d$/.test(k)){const d=+k.slice(5);selectSlot(d===0?9:d-1)}
     if(k==='KeyR'){LOCAL.rot=(LOCAL.rot+1)%4;AUDIO.sfx('ui')}
     if(k==='KeyH'&&!e.repeat)sendEmote(0);
