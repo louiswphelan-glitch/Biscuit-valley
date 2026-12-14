@@ -2239,13 +2239,13 @@ function goWarp(to,x,y,f){
 on('zoneloaded',zid=>{if(LOCAL.zoneWait===zid)LOCAL.zoneWait=null});
 on('p',(pid,patch)=>{if(pid===ME&&patch.z&&LOCAL.zoneWait&&patch.z===LOCAL.zoneWait&&W.zones[patch.z])LOCAL.zoneWait=null;if(pid===ME&&patch.z)endFishing()});
 
-function entityNear(z,me,tx,ty){
-  let best=null,bd=1.05;
-  for(const e of Object.values(W.ents)){if(e.z!==z.id||e.hid||e.k==='slime')continue;
-    const d=Math.hypot(e.x-(tx+0.5),e.y-(ty+0.5));const dp=Math.hypot(e.x-me.x,e.y-me.y);
-    const dd=Math.min(d,dp<1.1?dp:9);if(dd<bd){bd=dd;best=e}}
+function entityAt(z,cx,cy,maxD){
+  let best=null,bd=maxD;
+  for(const e of Object.values(W.ents)){if(e.z!==z.id||e.hid||e.k==='slime')continue;const d=Math.hypot(e.x-cx,e.y-cy);if(d<bd){bd=d;best=e}}
   return best;
 }
+// What you face wins: an animal standing on the faced tile, else the faced object, else an animal right beside you.
+function entityNear(z,me,tx,ty){const e=entityAt(z,tx+0.5,ty+0.5,0.75);if(e)return e;if(oAt(z,tx,ty))return null;return entityAt(z,me.x,me.y,1.1)}
 function interact(){
   const me=W.players[ME];const z=myZone();if(!me||!z||me.sleeping||LOCAL.busy>0)return;
   if(LOCAL.fishing){fishingUse();return}
