@@ -536,7 +536,7 @@ NPCS.marina={name:'Marina',shop:'cafe',look:{skin:0xe8b896,hair:0xf0d080,hs:2,sh
 LINES.hazel=['The woods are kinder to folk who walk softly.','Bees love flowers. Put a bee house near some and the honey gets sweeter.','There\'s a thicket east of the lake no axe gets through. A small, determined nose might.','Cook at my campfire any time. Fish stew is a ranger classic.','The lake has a moon trout that only bites at night.'];
 LINES.marina=['Welcome to The Salty Biscuit! Best fish tacos on the coast.','Crab pots go in the water. Check them every morning.','On summer Sundays I light fireworks over the bay. Come by after 8pm.','Shells wash up every morning. The rainbow ones are rare.','Grill\'s hot if you want to cook something.'];
 LINES.tom.push('Fishing off the pier at the cove? Mind the octopus.');
-LINES.rosie.push('Have you seen the Notice Board by the fountain? The whole valley is pitching in.');
+LINES.rosie.push('The Notice Board by the village entrance shows the way to the woods, the cove and the old ruins.');
 
 // --- notice board projects ---
 const PROJECTS=[
@@ -1518,7 +1518,6 @@ function ensureExpansion(){
     for(const cx of [24,58]){
       for(let y=50;y<=55;y++)for(let x=cx-1;x<=cx+2;x++){const o=oAt(out,x,y);if(o&&soft.has(o.t)&&(x===cx||x===cx+1||y>=54)){if(x===cx||x===cx+1){regObj(out,o,true);delete out.o[o.id]}}}
       for(let y=48;y<=55;y++){out.t[y*out.w+cx]=T.DIRT;out.t[y*out.w+cx+1]=T.DIRT}
-      add({t:'block',k:cx===24?'woods':'cove',x:cx,y:53,w:2,h:1});
     }
     const [bx,by]=findFree2(out,52,12,2);add({t:'board',x:bx,y:by,w:2,h:1});
     G.xp=1;
@@ -1527,6 +1526,16 @@ function ensureExpansion(){
   if(!W.zones.cove)W.zones.cove=genCove(G.seed|0);
   if(!W.zones.ruins)W.zones.ruins=genRuins(G.seed|0);
   if(!G.xpForage){G.xpForage=1;spawnAreaForage(W.zones.woods,8);spawnAreaForage(W.zones.cove,8)}
+  if((G.xp|0)<2){
+    // every area is open now: pay back anything already handed in to a project that wasn't finished
+    let refund=0;
+    for(const P of PROJECTS){if(G.unlocked[P.id])continue;const arr=(G.board||{})[P.id]||[];
+      P.need.forEach(([spec,n],i)=>{const c=Math.min(n,arr[i]|0);const v=spec.startsWith('any:')?({crop:35,fish:50,forage:40,gem:100}[spec.slice(4)]||30):((ITEMS[spec]||{}).sell||0);refund+=c*v});
+      if(P.gold&&(G.bpaid||{})[P.id])refund+=P.gold}
+    if(refund>0){G.money+=refund;G.refundMsg='Every area is open now! You got '+fmtG(refund)+' back for what you\'d already given to the Notice Board.'}
+    G.xp=2;
+  }
+  for(const P of PROJECTS)G.unlocked[P.id]=1;
   for(const id of Object.keys(G.unlocked))if(G.unlocked[id])applyUnlock(id,false);
 }
 function spawnAreaForage(z,want){
@@ -3112,7 +3121,7 @@ function interact(){
     case 'station':UI.openCook(o.k);return;
     case 'hive':if(o.ready)doAct({a:'collect',id:o.id});else UI.toast('The wild bees are busy. Come back tomorrow for honey.');return;
     case 'thicket':UI.toast('Too thick to push through. A small, round, very determined dog might manage it. Bring Biscuit!');return;
-    case 'gate':if(o.open)goWarp('ruins',24,37.4,2);else UI.dialog('Old Stone Gate','A mossy stone gate, sealed tight. The Notice Board in the village has a project to open it.');return;
+    case 'gate':if(o.open)goWarp('ruins',24,37.4,2);else UI.dialog('Old Stone Gate','A mossy stone gate, sealed tight.');return;
     case 'rdoor':if(o.s1&&o.s2){enterRuinsDeep();return}
       UI.dialog('The Great Door','Two seals hold this door shut. Green seal (west wing): '+(o.s1?'glowing.':'dark.')+' Blue seal (east wing): '+(o.s2?'glowing.':'dark.'));return;
     case 'rune':doAct({a:'rune',id:o.id});return;
@@ -3458,7 +3467,14 @@ const UI={panel:null,sel:null,chest:null,shop:null,toasts:[],chatlog:[],cache:{}
     this.open('lift',this.head(ru?'Deep Ruins':'Mine Lift',ru?'An old stone lift creaks into view. Every 5 floors you reach unlocks a stop.':'Pick a floor. Every 5 floors you reach unlocks a stop.')+`<div class="lift">${b}</div>`);
     $('panel').querySelectorAll('[data-f]').forEach(x=>x.onclick=()=>{this.close();goWarp(pre+x.dataset.f,0,0,0)});
   },
-  openBoard(re){
+  openBoard(){
+    const A=[['Willow Woods','South past the bridge by the farm. Follow the path.','Lake fishing off the dock, Ranger Hazel\'s hut and campfire, wild honey and woodland forage. A thicket east of the lake hides something only Biscuit can reach.'],
+      ['Seaside Cove','South past the village bridge.','Ocean fishing off the pier, shells every morning, crab pots and Marina\'s café with a grill. Fireworks on summer days 7 and 14 after 8pm.'],
+      ['The Old Ruins','Through the stone gate at the top right of Willow Woods.','Two seals hold the great door shut, one in each wing of the courtyard. Behind it are the Deep Ruins: 20 floors of bats, golems and treasure.']];
+    const cards=A.map(([n,w,d])=>`<div class="proj"><h3>${esc(n)}</h3><p><b>Where:</b> ${esc(w)}</p><p>${esc(d)}</p></div>`).join('');
+    this.open('board',this.head('Valley Notice Board','Every path in the valley is open. Here\'s where to explore.')+`<div class="scroll list">${cards}</div>`,'wide');
+  },
+  openProjects(re){
     const me=W.players[ME];const G=W.G;const un=G.unlocked||{};
     const cards=PROJECTS.map(P=>{
       const done=!!un[P.id],arr=(G.board||{})[P.id]||[],locked=!!(P.after&&!un[P.after]);
@@ -3517,7 +3533,7 @@ const UI={panel:null,sel:null,chest:null,shop:null,toasts:[],chatlog:[],cache:{}
       <h3>Days</h3><p>The day ends when everyone online goes to bed. Stay up past 2am and you pass out.</p>
       <h3>Biscuit</h3><p>Biscuit follows ${esc(biscuitOwnerName())} around. Pet Biscuit every day and bring Dog Treats from Mabel's. Happy Biscuit sometimes digs up presents.</p>
       <h3>Mine</h3><p>The cave north of the farm. Break rocks for ore and gems, find the ladder down, and use your sword on slimes. Ore pays for tool upgrades at Brick's Forge.</p>
-      <h3>The Notice Board</h3><p>By the village entrance. Bring what each project needs (either of you can give) to open new places: Willow Woods, Seaside Cove and the Old Ruins.</p>
+      <h3>Exploring</h3><p>Willow Woods is south past the bridge by the farm, Seaside Cove is south past the village bridge, and the Old Ruins are through the stone gate in Willow Woods. The Notice Board by the village entrance shows the way.</p>
       <h3>Willow Woods</h3><p>Past the farm bridge. A lake with new fish, Ranger Hazel's hut, wild honey and woodland forage. Something is hidden behind a thicket east of the lake. Biscuit might know.</p>
       <h3>Seaside Cove</h3><p>Past the village bridge. Ocean fishing off the pier, shells every morning, crab pots and Marina's café. On summer days 7 and 14 there are fireworks after 8pm.</p>
       <h3>The Old Ruins</h3><p>Through the old gate in Willow Woods. Solve the two seals on the great door (push the stone block, light the runes in the mural's order) to reach the Deep Ruins: 20 floors of bats, golems and treasure.</p>
@@ -3746,7 +3762,8 @@ function enterGame(){
   MODE='game';const s=$('screen');s.innerHTML='';s.classList.add('hidden');$('hud').classList.remove('hidden');PV.stop();
   const me=W.players[ME];setViewZone(me.z);R.camT={x:me.x,y:me.y};SIM.paused=false;UI.cache={};LOCAL.lastWarp=0;AUDIO.resume();
   if(isGigi(me.name))setTimeout(()=>UI.toast('Welcome to the valley, '+me.name+'! Biscuit has been waiting for you.','#ffc2d8'),900);
-  if(!Object.keys(W.G.unlocked||{}).length)setTimeout(()=>{if(MODE==='game')UI.toast('New: the Valley Notice Board by the village entrance opens up new places to explore!','#ffe08a')},4200);
+  if(IS_HOST&&W.G.refundMsg){const m=W.G.refundMsg;delete W.G.refundMsg;setTimeout(()=>{if(MODE==='game')UI.toast(m,'#ffe08a')},5200)}
+  try{if(!localStorage.getItem('biscuitvalley_seen_areas')){localStorage.setItem('biscuitvalley_seen_areas','1');setTimeout(()=>{if(MODE==='game')UI.toast('New places to explore: Willow Woods past the bridge by the farm, and Seaside Cove past the village bridge!','#ffe08a')},4200)}}catch(e){}
   setTimeout(()=>UI.toast(IS_TOUCH?(innerHeight>innerWidth?'Tip: turn your phone sideways for a bigger view.':'Joystick to move. Use for tools, E to talk and pick up.'):'Press Esc for the menu and controls.'),2600);
 }
 function demoWorld(){W=null;newWorld('Biscuit Farm');spawnNPCs();ME=null;SIM.demo=true;setViewZone('out');const d=W.ents.biscuit;d.x=16.5;d.y=11;R.camT={x:20,y:16}}
