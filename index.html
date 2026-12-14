@@ -166,7 +166,7 @@ body.touch #room{font-size:13px;padding:4px 8px}body.touch #room b{font-size:16p
 <script>
 (function(){'use strict';
 // ===== data.js : constants, items, crops, fish, shops, dialogue =====
-const VERSION = 5;
+const VERSION = 6;
 const TW = 16, TH = 12;           // ground texture pixels per tile (width, depth)
 const PITCH_SIN = 0.75;           // camera pitch chosen so ground depth maps 16 -> 12 px exactly
 const T = {VOID:0,GRASS:1,DIRT:2,TILLED:3,WATERED:4,WATER:5,SAND:6,STONE:7,WOOD:8,FLOOR:9,CAVE:10,WALL:11,CLIFF:12,PSTONE:13,PWOOD:14,EXIT:15};
@@ -282,8 +282,8 @@ defItem('egg_l',{name:'Large Egg',cat:'animal',sell:95,en:35,desc:'From a very h
 defItem('milk',{name:'Milk',cat:'animal',sell:125,en:40,desc:'Creamy.'});
 defItem('milk_l',{name:'Large Milk',cat:'animal',sell:190,en:60,desc:'From a very happy cow.'});
 
-defItem('bread',{name:'Bread',cat:'food',buy:120,sell:30,en:50,desc:'Warm and crusty. Restores energy.'});
-defItem('salad',{name:'Salad',cat:'food',buy:220,sell:60,en:80,hp:30,desc:'Restores energy and health.'});
+defItem('bread',{name:'Bread',cat:'food',buy:120,sell:30,en:50,desc:'Warm and crusty. Restores health.'});
+defItem('salad',{name:'Salad',cat:'food',buy:220,sell:60,en:80,hp:30,desc:'Fresh and crunchy. Restores lots of health.'});
 defItem('coffee',{name:'Coffee',cat:'food',buy:150,sell:40,en:30,desc:'A pick-me-up.'});
 defItem('cookie',{name:'Cookie',cat:'food',buy:100,sell:25,en:40,hp:10,desc:'Chocolate chip. Do not share with dogs.'});
 defItem('dog_treat',{name:'Dog Treat',cat:'treat',buy:40,sell:0,desc:'Biscuit\'s absolute favourite. Hold it and talk to Biscuit once a day.'});
@@ -340,6 +340,7 @@ for(const [id,w] of Object.entries(WALLS)) defItem('wp_'+id,{name:w[0],cat:'wall
 for(const [id,f] of Object.entries(FLOORS)) defItem('fl_'+id,{name:f[0],cat:'floor',buy:120,stack:20,col:f[1],col2:f[2],desc:'Use it inside your house.'});
 
 const placeable = id => !!(DECOR[id]||FURN[id]);
+const healOf = it => it.hp||Math.max(5,Math.round((it.en||0)*0.4));
 const edible = id => { const it=ITEMS[id]; return it && it.en>0 && it.cat!=='seed'; };
 
 // ---------- shops ----------
@@ -1100,7 +1101,7 @@ function act(pid,a){
     case 'qmove':return qmove(p,a.from,a.to);
     case 'trash':{const s=p.inv[a.slot];if(s&&ITEMS[s.id]&&ITEMS[s.id].cat!=='tool'){p.inv[a.slot]=null;syncInv(p)}return}
     case 'eat':return eat(p,a.slot);
-    case 'cast':if(p.en>=3){setP(p.id,{en:p.en-3})}return;
+    case 'cast':return;
     case 'catch':return catchFish(p,a.fish);
     case 'sel':setP(p.id,{sel:clamp(a.i|0,0,9)});return;
   }
@@ -1125,7 +1126,6 @@ function actUse(p,z,a){
 }
 function useTool(p,z,t,tx,ty,f){
   const lv=p.tools[t]|0;const cost=(t==='scythe'||t==='sword')?0:2;
-  if(cost&&p.en<cost){toast(p.id,'You\'re too tired. Eat something or go to bed.');return}
   let did=false;
   switch(t){
     case 'hoe':
@@ -1163,7 +1163,6 @@ function useTool(p,z,t,tx,ty,f){
       if(t==='sword'&&z.kind==='mine')hit=swordHit(p,z,f)||hit;
       snd(hit?'cut':'swish',z,tx,ty);return}
   }
-  if(did&&cost)setP(p.id,{en:Math.max(0,p.en-cost)});
   if(!did)snd('swish',z,tx,ty);
 }
 function breakRock(p,z,o){
@@ -1258,8 +1257,8 @@ function applyStyle(p,z,slot){
 }
 function eat(p,slot){
   const st=p.inv[slot];if(!st)return;const it=ITEMS[st.id];if(!it||!(it.en>0))return;
-  setP(p.id,{en:Math.min(p.enMax,p.en+it.en),hp:Math.min(p.hpMax,p.hp+(it.hp||Math.round(it.en*0.4)))});
-  invDec(p,slot,1);syncInv(p);fx({k:'snd',s:'eat',z:p.z,x:p.x,y:p.y});toast(p.id,'Ate '+it.name+'. +'+it.en+' energy');
+  setP(p.id,{hp:Math.min(p.hpMax,p.hp+healOf(it))});
+  invDec(p,slot,1);syncInv(p);fx({k:'snd',s:'eat',z:p.z,x:p.x,y:p.y});toast(p.id,'Ate '+it.name+'. +'+healOf(it)+' health');
 }
 function catchFish(p,f){
   if(!FISH[f]||!ITEMS[f])return;give(p,f,1);
@@ -2197,7 +2196,7 @@ function updLocal(dt){
     if(len>1){ix/=len;iy/=len}
     const cand=[];if(ix<0)cand.push(1);if(ix>0)cand.push(3);if(iy<0)cand.push(2);if(iy>0)cand.push(0);
     if(!cand.includes(me.f)||Math.abs(Math.abs(ix)-Math.abs(iy))>0.5)me.f=faceOf(ix,iy);
-    const sp=(me.en<=0?2.6:4.6)*Math.min(1,len);
+    const sp=4.6*Math.min(1,len);
     const [nx,ny]=collideMove(z,me.x,me.y,me.x+ix*sp*dt,me.y+iy*sp*dt,0.28);
     const moved=Math.hypot(nx-me.x,ny-me.y);me.x=nx;me.y=ny;LOCAL.moving=moved>0.0005;me.an=LOCAL.moving?1:0;
     if(moved<sp*dt*0.3)LOCAL.pushT+=dt;else LOCAL.pushT=0;
@@ -2300,14 +2299,13 @@ function useItem(repeat){
   if(it.cat==='tool'){
     if(st.id==='rod'){if(!repeat)startFishing();return}
     faceTarget(me);const cost=(st.id==='scythe'||st.id==='sword')?0:2;
-    if(cost&&me.en<cost){if(!repeat)UI.toast('You\'re too tired. Eat something or go to bed.');return}
     LOCAL.busy=st.id==='sword'||st.id==='scythe'?0.28:0.36;me.sw=(me.sw|0)+1;me.ht=st.id;LOCAL.toolKey=toolHoldKey(me,st.id);
     LOCAL.pending={a:'use',slot:me.sel,tx,ty,f:me.f};AUDIO.sfx('swing');return;
   }
   if(repeat)return;
   if(it.cat==='seed'||placeable(st.id)||it.cat==='wall'||it.cat==='floor'){doAct({a:'use',slot:me.sel,tx,ty,f:me.f,rot:LOCAL.rot});return}
   if(st.id==='dog_treat'){const d=dogNear(me);if(d)doAct({a:'treat',slot:me.sel});else UI.toast('Find Biscuit and give it to them with E.');return}
-  if(edible(st.id)){UI.confirm('Eat '+it.name+'? (+'+it.en+' energy)',()=>doAct({a:'eat',slot:me.sel}));return}
+  if(edible(st.id)){UI.confirm('Eat '+it.name+'? (+'+healOf(it)+' health)',()=>doAct({a:'eat',slot:me.sel}));return}
 }
 function updAim(me,z){
   const st=heldItem();const [tx,ty]=LOCAL.target;
@@ -2330,7 +2328,6 @@ function updAim(me,z){
 // ---------------- fishing ----------------
 function startFishing(){
   const me=W.players[ME];const z=myZone();if(!z)return;
-  if(me.en<3){UI.toast('You\'re too tired to fish.');return}
   const [dx,dy]=DIRS[me.f];let wx=null,wy=null;
   for(let d=1;d<=3;d++){const x=Math.floor(me.x)+dx*d,y=Math.floor(me.y)+dy*d;if(tAt(z,x,y)===T.WATER){wx=x;wy=y;if(d>=2)break}else if(wx!=null)break}
   if(wx==null){UI.toast('Face some water to fish.');return}
@@ -2478,7 +2475,7 @@ function tipHTML(id){
     return `<h4>${esc(sp.name)}</h4><p>${esc(sp.desc)}</p>`}
   if(!it)return '';let s=`<h4>${esc(itemName(id,me))}</h4>`;if(it.desc)s+=`<p>${esc(it.desc)}</p>`;
   if(it.cat==='tool'&&me){const lv=me.tools[id]|0;if(UP_EFFECT[id][lv])s+=`<p>Works on ${UP_EFFECT[id][lv]}.</p>`;if(id==='can')s+=`<p>Water: ${me.water}/${canCap(me)}</p>`}
-  if(it.en>0&&it.cat!=='seed')s+=`<p class="en">+${it.en} energy${it.hp?' +'+it.hp+' health':''}</p>`;
+  if(it.en>0&&it.cat!=='seed')s+=`<p class="en">Eat for +${healOf(it)} health</p>`;
   if(it.sell>0&&it.cat!=='tool'&&it.cat!=='furn'&&it.cat!=='decor')s+=`<p class="pr">Sells for ${fmtG(it.sell)}</p>`;
   if(FURN[id]&&!FURN[id].wall&&((FURN[id].w||1)>1||(FURN[id].h||1)>1))s+=`<p>Press R to rotate.</p>`;
   return s;
@@ -2537,7 +2534,7 @@ const UI={panel:null,sel:null,chest:null,shop:null,toasts:[],chatlog:[],cache:{}
     const html=this.head('Backpack','Click an item, then another slot to swap. Drag works too.')+
       `<div class="invwrap">${this.grid(me,'inv',0,me.bag)}<div class="invside"><div class="trash" title="Throw away">\u{1F5D1}<br><small>Bin</small></div>
        <div class="stats"><p><b>${fmtG(G.money)}</b></p><p>Biscuit: ${'♥'.repeat(Math.floor(b.fr/100))}<span class="dim">${'♥'.repeat(10-Math.floor(b.fr/100))}</span></p>
-       <p>Energy ${Math.round(me.en)}/${me.enMax}</p><p>Home: ${HOUSE_NAMES[(W.zones['h'+me.slot]&&W.zones['h'+me.slot].meta.lvl)|0]}</p><p>Crops harvested: ${G.stats.harvest||0}</p><p>Items shipped: ${G.stats.shipped||0}</p><p>Fish caught: ${G.stats.fish||0}</p><p>Deepest mine floor: ${G.maxFloor||0}</p><div class="tools">${tools}</div></div></div></div>`;
+       <p>Home: ${HOUSE_NAMES[(W.zones['h'+me.slot]&&W.zones['h'+me.slot].meta.lvl)|0]}</p><p>Crops harvested: ${G.stats.harvest||0}</p><p>Items shipped: ${G.stats.shipped||0}</p><p>Fish caught: ${G.stats.fish||0}</p><p>Deepest mine floor: ${G.maxFloor||0}</p><div class="tools">${tools}</div></div></div></div>`;
     this.open('inv',html,'wide');
   },
   openShop(shop,re){
@@ -2643,8 +2640,8 @@ const UI={panel:null,sel:null,chest:null,shop:null,toasts:[],chatlog:[],cache:{}
     if(this.cache.ck!==ck){this.cache.ck=ck;const di=(G.season*DPS+G.day-1);const wx={sun:'☀',rain:'☂',cloudy:'☁',snow:'❄'}[G.weather]||'';
       $('clock').innerHTML=`<div class="cd">${SEASONS[G.season]} ${G.day} · ${WEEK[di%7]}</div><div class="ct"><span class="wx">${wx}</span> ${fmtTime(G.time)}</div><div class="cm">${fmtG(G.money)}</div>`}
     const showHp=me.z[0]==='m'||me.hp<me.hpMax;
-    const bk=Math.round(me.en)+'|'+me.enMax+'|'+me.hp+'|'+showHp;
-    if(this.cache.bk!==bk){this.cache.bk=bk;$('bars').innerHTML=(showHp?`<div class="bar hp" title="Health"><i style="height:${Math.round(100*me.hp/me.hpMax)}%"></i><span>HP</span></div>`:'')+`<div class="bar en${me.en<30?' low':''}" title="Energy ${Math.round(me.en)}/${me.enMax}"><i style="height:${Math.round(100*me.en/me.enMax)}%"></i><span>E</span></div>`}
+    const bk=me.hp+'|'+showHp;
+    if(this.cache.bk!==bk){this.cache.bk=bk;$('bars').innerHTML=showHp?`<div class="bar hp" title="Health"><i style="height:${Math.round(100*me.hp/me.hpMax)}%"></i><span>HP</span></div>`:''}
     const hk=JSON.stringify(me.inv.slice(0,10))+'|'+me.sel+'|'+JSON.stringify(me.tools)+'|'+me.water;
     if(this.cache.hk!==hk){this.cache.hk=hk;const hb=$('hotbar').children;for(let i=0;i<10;i++){hb[i].outerHTML=slotHTML('hot',i,me.inv[i],(i===(me.sel|0)?'cur':''),me).replace('class="slot','class="slot hb').replace('>',`><u>${(i+1)%10}</u>`)}
       const st=me.inv[me.sel|0];$('itemname').textContent=st?itemName(st.id,me):'';$('itemname').classList.remove('fadeout');void $('itemname').offsetWidth;$('itemname').classList.add('fadeout')}
